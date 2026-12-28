@@ -24,9 +24,11 @@ async function authorizeWorkflow(header?: string) {
       audience: 'alem-do-sisu-feed',
       algorithms: ['RS256'],
       maxTokenAge: '5m',
-      subject: 'repo:' + repo + ':ref:refs/heads/main',
     });
     if (
+      payload.repository_id !== '1443587889' ||
+      payload.repository_owner_id !== '94940400' ||
+      payload.ref !== 'refs/heads/main' ||
       payload.workflow_ref !== repo + '/.github/workflows/official-feed.yml@refs/heads/main' ||
       !['schedule', 'workflow_dispatch'].includes(String(payload.event_name))
     )
@@ -66,9 +68,14 @@ export class OfficialFeedController {
     const cron = process.env.CRON_SECRET && header === 'Bearer ' + process.env.CRON_SECRET;
     if (!cron) await authorizeWorkflow(header);
     if (!this.db) throw new ServiceUnavailableException();
-    const result = await syncNationalFeed(this.db);
-    if (!cron) return result;
+    if (!cron) return syncNationalFeed(this.db);
     const { runWorkerBatch } = await import('../../worker-batch.js');
-    return { ...result, worker: await runWorkerBatch() };
+    const [result, worker] = await Promise.allSettled([
+      syncNationalFeed(this.db),
+      runWorkerBatch(),
+    ]);
+    if (result.status === 'rejected') throw result.reason;
+    if (worker.status === 'rejected') throw worker.reason;
+    return { ...result.value, worker: worker.value };
   }
 }
