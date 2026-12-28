@@ -6,7 +6,24 @@ import { logStructured } from './observability/structured-log.js';
 
 loadWorkerConfig();
 const worker = await NestFactory.createApplicationContext(WorkerModule);
-worker.enableShutdownHooks();
+// Use the same graceful shutdown for Linux signals and Windows IPC.
+// Nest's default signal handler re-emits SIGTERM after closing the context.
+let closing: Promise<void> | undefined;
+function shutdown() {
+  closing ??= worker
+    .close()
+    .then(() => {
+      if (process.connected) process.disconnect();
+    })
+    .catch(() => {
+      process.exitCode = 1;
+      if (process.connected) process.disconnect();
+      logStructured('error', 'worker.shutdown.failed');
+    });
+  return closing;
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 process.on('message', async (message) => {
   if (
     typeof message === 'object' &&
@@ -14,8 +31,7 @@ process.on('message', async (message) => {
     'type' in message &&
     message.type === 'shutdown'
   ) {
-    await worker.close();
-    if (process.connected) process.disconnect();
+    await shutdown();
   }
 });
 logStructured('info', 'worker.initialized');
