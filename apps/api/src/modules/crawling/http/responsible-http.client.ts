@@ -223,6 +223,10 @@ const defaultTransport: HttpTransport = {
             'user-agent': options.userAgent,
             accept: 'text/html,application/pdf,text/plain,*/*;q=0.1',
           },
+          // DNS was already validated. Request only the chosen family so Node
+          // uses the single-address callback and never reuses an unpinned socket.
+          family: address.family,
+          agent: false,
           lookup: pinnedLookup,
         },
         (response) => {
