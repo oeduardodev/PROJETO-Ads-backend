@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
+import { importDrafts } from './import-drafts.js';
 import type { PrismaService } from '../../database/prisma.service.js';
 
 const source = z
@@ -99,5 +100,7 @@ export async function syncNationalFeed(db: PrismaService) {
     VALUES ('national',${new Date(data.checkedAt)},${JSON.stringify(data)}::jsonb)
     ON CONFLICT(name) DO UPDATE SET checked_at=excluded.checked_at,snapshot=excluded.snapshot
     WHERE official_feeds.checked_at < excluded.checked_at`;
-  return { changed, items: data.items.length, checkedAt: data.checkedAt };
+  const current = await db.officialFeed.findUniqueOrThrow({ where: { name: 'national' } });
+  const imported = await importDrafts(db, validateNationalFeed(current.snapshot, bundled));
+  return { changed, imported, items: data.items.length, checkedAt: data.checkedAt };
 }

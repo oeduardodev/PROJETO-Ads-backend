@@ -1,5 +1,7 @@
 import {
   Controller,
+  Post,
+  Body,
   Get,
   Headers,
   Optional,
@@ -12,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { syncNationalFeed } from './national-feed.js';
 import { OfficialFeedService } from './official-feed.service.js';
 
+import { classifyLinks } from './classify-links.js';
 const issuer = 'https://token.actions.githubusercontent.com';
 const githubKeys = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks'));
 const repo = 'oeduardodev/PROJETO-Ads-frontend';
@@ -61,6 +64,12 @@ export class OfficialFeedController {
       }
     }
     return fallback;
+  }
+
+  @Post('classify')
+  async classify(@Body() body: unknown, @Headers('authorization') header?: string) {
+    await authorizeWorkflow(header);
+    return classifyLinks(body);
   }
 
   @Get('sync')
