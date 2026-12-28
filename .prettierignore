@@ -5,3 +5,5 @@ pnpm-lock.yaml
 docs/reference/
 apps/api/src/generated/prisma/
 apps/api/openapi/public-v1.json
+
+apps/api/official-feed.json
