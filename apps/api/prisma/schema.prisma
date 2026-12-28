@@ -1,3 +1,11 @@
+model OfficialFeed {
+  name String @id
+  checkedAt DateTime @map("checked_at") @db.Timestamptz(6)
+  snapshot Json @db.JsonB
+
+  @@map("official_feeds")
+}
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"

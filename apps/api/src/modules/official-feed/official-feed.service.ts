@@ -82,6 +82,8 @@ export class OfficialFeedService implements OnModuleInit, OnApplicationShutdown 
 
   async onModuleInit(): Promise<void> {
     await this.loadNationalSnapshot();
+    // Scheduled workloads run independently of serverless HTTP cold starts.
+    if (process.env.VERCEL) return;
     if (!process.env.LLM_PROVIDER_KEY) {
       this.startTimer();
       return;

@@ -4,6 +4,30 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OfficialFeedService } from '../apps/api/dist/modules/official-feed/official-feed.service.js';
+import { validateNationalFeed } from '../apps/api/dist/modules/official-feed/national-feed.js';
+import { OfficialFeedController } from '../apps/api/dist/modules/official-feed/official-feed.controller.js';
+import { readFile } from 'node:fs/promises';
+
+test('national sync validates official domains, source identity and duplicates', async () => {
+  const bundled = JSON.parse(
+    await readFile(new URL('../apps/api/official-feed.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(validateNationalFeed(bundled, bundled).items.length, bundled.items.length);
+  const copy = structuredClone(bundled);
+  copy.items[0].url = 'https://example.org/fake';
+  assert.throws(() => validateNationalFeed(copy, bundled));
+  copy.items[0] = copy.items[1];
+  assert.throws(() => validateNationalFeed(copy, bundled));
+  copy.items = bundled.items;
+  copy.sources[0].url = 'https://example.org/';
+  assert.throws(() => validateNationalFeed(copy, bundled));
+});
+
+test('anonymous requests cannot trigger feed writes or queue workers', async () => {
+  const controller = new OfficialFeedController(new OfficialFeedService());
+  await assert.rejects(controller.sync(), { status: 401 });
+  await assert.rejects(controller.sync('Bearer invalid'), { status: 401 });
+});
 
 test('Gemini selections can only refer to observed candidate IDs', async () => {
   const service = new OfficialFeedService();
