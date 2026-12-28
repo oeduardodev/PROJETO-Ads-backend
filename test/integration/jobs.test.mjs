@@ -49,7 +49,12 @@ async function waitForState(queue, jobId, expected, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const job = await queue.getJob(jobId);
-    if (job && (await job.getState()) === expected) return job;
+    // The worker may finish between getJob and getState. Read counters
+    // after observing the transition instead of returning the old snapshot.
+    if (job && (await job.getState()) === expected) {
+      const current = await queue.getJob(jobId);
+      if (current) return current;
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('Job ' + jobId + ' did not reach state ' + expected);
