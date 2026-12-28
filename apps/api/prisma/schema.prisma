@@ -15,7 +15,16 @@ datasource db {
   provider = "postgresql"
 }
 
+model AdminAccess {
+  digest String @id
+  adminId String @map("admin_id") @db.Uuid
+  kind String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  @@map("admin_access")
+}
+
 enum Jurisdiction {
+  MUNICIPAL
   FEDERAL
   ESTADUAL
 }
@@ -348,6 +357,11 @@ model DocumentRelation {
 }
 
 model SelectionProcess {
+  feedUrl String? @unique @map("feed_url")
+  feedTitle String? @map("feed_title")
+  feedSource String? @map("feed_source")
+  inspectedAt DateTime? @map("inspected_at") @db.Timestamptz(6)
+  inspection String?
   id                    String                         @id @default(uuid()) @db.Uuid
   institutionId         String                         @map("institution_id") @db.Uuid
   noticeCode            String?                        @map("notice_code") @db.VarChar(100)
