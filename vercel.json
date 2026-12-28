@@ -1,0 +1,6 @@
+{
+  "installCommand": "corepack pnpm install --frozen-lockfile",
+  "buildCommand": "corepack pnpm build",
+  "functions": { "api/index.mjs": { "includeFiles": "apps/api/official-feed.json" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+}
