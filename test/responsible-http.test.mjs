@@ -58,6 +58,26 @@ test('blocks localhost, cloud metadata, private DNS results, and IP literal URLs
   }
 });
 
+test('respects the applicable crawl delay and refuses delays outside the worker budget', async () => {
+  const sleeps = [];
+  const transport = mockTransport({
+    sleeps,
+    route: (url) =>
+      url.pathname === '/robots.txt'
+        ? response(
+            200,
+            'User-agent: *\nCrawl-delay: 45\nUser-agent: AlemDoSiSUBot\nCrawl-delay: 10',
+          )
+        : response(200, 'ok'),
+  });
+  await client(transport).fetch(`https://${host}/edital`);
+  assert.deepEqual(sleeps, [10000]);
+  await assert.rejects(
+    client(transport, { userAgent: 'OtherBot/1.0' }).fetch(`https://${host}/edital`),
+    /Crawl delay/,
+  );
+});
+
 test('rejects redirects to internal addresses before requesting the destination', async () => {
   const transport = mockTransport({
     route: (url) =>

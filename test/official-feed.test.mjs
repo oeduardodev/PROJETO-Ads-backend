@@ -8,6 +8,7 @@ import { validateNationalFeed } from '../apps/api/dist/modules/official-feed/nat
 import { OfficialFeedController } from '../apps/api/dist/modules/official-feed/official-feed.controller.js';
 import { readFile } from 'node:fs/promises';
 import {
+  admissionExcerpts,
   exactEvidence,
   inspectNotice,
   parseOfficial,
@@ -29,6 +30,19 @@ test('official PDF parsing accepts only evidence found on a real page', async ()
   assert.deepEqual(result, [
     { fieldPath: 'vagas', pageOrSection: 'Página 1', quote: quote.trim() },
   ]);
+});
+
+test('limits notice excerpts to relevant text and filters contact data and candidate lists', () => {
+  const section = {
+    label: 'Página 1',
+    text: 'São ofertadas 15 vagas. Inscrições no telefone 3210-9876. Vagas para CPF 123.456.789-00. Enviar inscrição para pessoa@example.org. Texto avulso.',
+  };
+  const list = { label: 'Página 2', text: 'Relação de inscritos para as vagas de graduação.' };
+  assert.deepEqual(admissionExcerpts([section, list], 'Edital de transferência'), [
+    { label: 'Página 1', text: 'São ofertadas 15 vagas.' },
+  ]);
+  assert.deepEqual(admissionExcerpts([section], 'Resultado final'), []);
+  assert.equal(admissionExcerpts(Array(50).fill(section), 'Edital').length, 24);
 });
 
 test('draft inspection never contacts an unreviewed source', async () => {

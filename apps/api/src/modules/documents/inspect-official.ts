@@ -51,11 +51,36 @@ export function exactEvidence(sections: Section[], output: unknown) {
   });
 }
 
+const personal =
+  /@|\b(?:cpf|rg|siape|telefone|whatsapp|celular|assinatura|nascimento|nome\s+(?:do|da)\s+candidat[oa])\b|\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{4,5}[- ]?\d{4}\b/iu;
+const roster =
+  /(?:lista|relaç[ãa]o)\s+(?:de\s+)?(?:candidat|inscrit|classificad|aprovad|convocad)|resultado\s+(?:final|preliminar)|inscriç[õo]es\s+homologadas/iu;
+const relevant =
+  /edital|inscriç|transferência|vagas|graduad|reopção|requisito|gratuit|mensalidade|processo seletivo/iu;
+
+export function admissionExcerpts(sections: Section[], title: string) {
+  if (roster.test(title) || personal.test(title)) return [];
+  const result: Section[] = [];
+  for (const section of sections) {
+    if (
+      roster.test(section.label) ||
+      personal.test(section.label) ||
+      roster.test(section.text.slice(0, 150))
+    )
+      continue;
+    for (const text of section.text.split(/(?<=[.!?;])\s+|\n+/u)) {
+      if (text.length < 12 || !relevant.test(text) || personal.test(text) || roster.test(text))
+        continue;
+      const excerpt = text.slice(0, 480);
+      if (relevant.test(excerpt)) result.push({ label: section.label, text: excerpt });
+      if (result.length === 24) return result;
+    }
+  }
+  return result;
+}
+
 async function extract(sections: Section[]) {
-  const excerpts = sections
-    .filter((s) => s.text.length >= 12)
-    .slice(0, 15)
-    .map((s) => s.text.slice(0, 1300));
+  const excerpts = sections.map((s) => s.text);
   const key = process.env.LLM_PROVIDER_KEY;
   if (key && excerpts.length) {
     try {
@@ -136,7 +161,9 @@ export async function inspectNotice(
     maxRedirects: 2,
   });
   const artifact = await fetchTypedArtifact(http, feedUrl, { maxBytes });
-  const result = await extract(await parseOfficial(artifact));
+  const result = await extract(
+    admissionExcerpts(await parseOfficial(artifact), processRow.feedTitle ?? ''),
+  );
   const { sha256, byteLength, capturedAt, mediaType } = artifact;
   const method = mediaType + ' / ' + result.method;
   await db.$transaction(async (tx) => {

@@ -1,7 +1,12 @@
 {
   "installCommand": "corepack pnpm install --frozen-lockfile",
   "buildCommand": "corepack pnpm build",
-  "functions": { "api/index.mjs": { "includeFiles": "apps/api/official-feed.json", "maxDuration": 300 } },
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "{apps/api/official-feed.json,node_modules/.pnpm/pdfjs-dist@*/node_modules/pdfjs-dist/{legacy/build/pdf.worker.mjs,cmaps/**,standard_fonts/**,wasm/**}}",
+      "maxDuration": 300
+    }
+  },
   "crons": [{ "path": "/api/v1/official-feed/sync", "schedule": "45 9 * * *" }],
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
 }

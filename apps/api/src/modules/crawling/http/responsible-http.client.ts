@@ -150,8 +150,9 @@ function retryAfterMilliseconds(value: string | undefined, now = Date.now()): nu
   return Number.isFinite(date) ? Math.max(0, date - now) : undefined;
 }
 
-function parseRobots(content: string, productToken: string, pathname: string): boolean {
-  const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
+function parseRobots(content: string, productToken: string, pathname: string) {
+  const groups: { agents: string[]; delayMs: number; rules: { allow: boolean; path: string }[] }[] =
+    [];
   let group: (typeof groups)[number] | undefined;
   let hasRule = false;
   for (const rawLine of content.split(/\r?\n/u)) {
@@ -163,11 +164,14 @@ function parseRobots(content: string, productToken: string, pathname: string): b
     const value = line.slice(separator + 1).trim();
     if (key === 'user-agent') {
       if (!group || hasRule) {
-        group = { agents: [], rules: [] };
+        group = { agents: [], delayMs: 0, rules: [] };
         groups.push(group);
         hasRule = false;
       }
       group.agents.push(value.toLowerCase());
+    } else if (key === 'crawl-delay' && group && /^\d+(?:\.\d+)?$/u.test(value)) {
+      group.delayMs = Math.max(group.delayMs, Math.ceil(Number(value) * 1000));
+      hasRule = true;
     } else if ((key === 'allow' || key === 'disallow') && group && value) {
       group.rules.push({ allow: key === 'allow', path: value });
       hasRule = true;
@@ -199,7 +203,10 @@ function parseRobots(content: string, productToken: string, pathname: string): b
       (left, right) =>
         right.pattern.length - left.pattern.length || Number(right.allow) - Number(left.allow),
     )[0];
-  return !matched || matched.allow;
+  return {
+    allowed: !matched || matched.allow,
+    delayMs: Math.max(0, ...selected.map(({ candidate }) => candidate.delayMs)),
+  };
 }
 
 const defaultTransport: HttpTransport = {
@@ -348,9 +355,13 @@ export class ResponsibleHttpClient {
       );
     }
     const productToken = this.options.userAgent.split(/[\s/]/u)[0]!.toLowerCase();
-    if (!parseRobots(response.body.toString('utf8'), productToken, target.pathname)) {
+    const policy = parseRobots(response.body.toString('utf8'), productToken, target.pathname);
+    if (!policy.allowed) {
       throw new HttpFetchError('robots.txt disallows this path', 'ROBOTS');
     }
+    if (policy.delayMs > 30000)
+      throw new HttpFetchError('Crawl delay exceeds worker budget', 'ROBOTS');
+    if (policy.delayMs) await this.transport.sleep(policy.delayMs);
   }
 
   private async fetchWithRedirects(start: URL): Promise<HttpResponse> {
