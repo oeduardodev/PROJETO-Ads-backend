@@ -18,6 +18,8 @@ import type {
 import { HttpFetchError } from '../crawling/http/responsible-http.client.js';
 import { normalizeSourceUrl } from '../sources/source-url.js';
 import { JobsService } from './jobs.service.js';
+import { PrismaService } from '../../database/prisma.service.js';
+import { inspectNotice } from '../documents/inspect-official.js';
 import { logStructured } from '../../observability/structured-log.js';
 
 export const URL_FETCH_HTTP_FACTORY = Symbol('URL_FETCH_HTTP_FACTORY');
@@ -58,9 +60,13 @@ export class UrlFetchProcessor {
     private readonly jobs: JobsService,
     @Inject(URL_FETCH_HTTP_FACTORY) private readonly createHttpClient: UrlFetchHttpFactory,
     @Inject(URL_FETCH_MAX_BYTES) private readonly maxBytes: number,
+    private readonly db: PrismaService,
   ) {}
 
   async process(job: Job<JobPayloads['url.fetch']>) {
+    if (job.name === 'feed.inspect') {
+      return { status: await inspectNotice(this.db, job.data.candidateUrlId) };
+    }
     const candidate = await this.discoveredUrls.getFetchContext(job.data.candidateUrlId);
     if (!candidate || candidate.status !== DiscoveredUrlStatus.CANDIDATE) {
       return { status: 'SKIPPED_NOT_CANDIDATE' as const };
@@ -77,9 +83,8 @@ export class UrlFetchProcessor {
       return { status: 'SKIPPED_POLICY' as const };
     }
 
-    // Official bytes remain blocked until a reviewed retention rule and a production
-    // storage adapter are selected. Test-only artifacts use the approved local fixture store.
     if (process.env.NODE_ENV !== 'test') {
+      // Generic discoveries lack an editorial record. Only feed.inspect is transient.
       return { status: 'BLOCKED_STORAGE_REVIEW' as const };
     }
     if (!normalized.host.endsWith('.test') && !normalized.host.endsWith('.example')) {

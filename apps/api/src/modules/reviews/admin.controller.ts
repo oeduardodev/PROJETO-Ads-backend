@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   Body,
+  BadRequestException,
+  ForbiddenException,
   Controller,
   Get,
   Param,
@@ -21,6 +23,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AuthenticationGuard } from '../auth/authentication.guard.js';
+import { PrismaService } from '../../database/prisma.service.js';
+import { inspectNotice } from '../documents/inspect-official.js';
 import { AdminAuthorizationGuard } from '../authz/admin-authorization.guard.js';
 import { RequireAdminRoles } from '../authz/roles.decorator.js';
 import { AdminRole, ProcessIngestionState } from '../../generated/prisma/enums.js';
@@ -72,7 +76,77 @@ export class AdminReviewController {
     private readonly reviews: AdminReviewQueueService,
     private readonly commands: AdminReviewCommandsService,
     private readonly processingReviews: ProcessingReviewService,
+    private readonly db: PrismaService,
   ) {}
+
+  @Post('processes/:id/inspect')
+  @RequireAdminRoles(AdminRole.ADMIN)
+  async inspect(
+    @Param('id') id: string,
+    @Body() body: { confirm?: boolean; reason?: string; expectedReviewVersion?: number },
+    @Req() request: AuthenticatedAdminRequest,
+  ) {
+    const admin = request.adminUser;
+    if (!admin || admin.role !== AdminRole.ADMIN) throw new ForbiddenException();
+    if (
+      !/^[a-f0-9-]{36}$/i.test(id) ||
+      body?.confirm !== true ||
+      typeof body.reason !== 'string' ||
+      !body.reason.trim() ||
+      body.reason.length > 4000
+    )
+      throw new BadRequestException();
+    const reason = body.reason.trim();
+    await this.db.$transaction(async (tx) => {
+      const draft = await tx.selectionProcess.findUnique({ where: { id } });
+      if (
+        !draft?.feedUrl ||
+        !draft.feedSource ||
+        draft.reviewVersion !== body.expectedReviewVersion ||
+        draft.ingestionState !== 'NEEDS_REVIEW'
+      )
+        throw new BadRequestException();
+      const host = new URL(draft.feedUrl).hostname;
+      const source = await tx.source.findFirst({
+        where: {
+          institutionId: draft.institutionId,
+          url: draft.feedSource,
+          allowedDomain: { is: { host } },
+        },
+        include: { allowedDomain: true },
+      });
+      if (!source || source.health === 'BLOCKED' || source.status === 'PAUSED')
+        throw new BadRequestException();
+      const reviewedAt = new Date();
+      await tx.institution.update({
+        where: { id: draft.institutionId },
+        data: { verifiedAt: reviewedAt },
+      });
+      await tx.allowedDomain.update({
+        where: { id: source.allowedDomainId },
+        data: { reviewedAt, collectionAllowed: true },
+      });
+      await tx.source.update({ where: { id: source.id }, data: { status: 'ACTIVE' } });
+      await tx.auditEvent.create({
+        data: {
+          actorAdminUserId: admin.id,
+          actorIssuer: admin.issuer,
+          actorSubject: admin.subject,
+          action: 'source.authorize',
+          resourceType: 'source',
+          resourceId: source.id,
+          reason,
+          beforeJson: {
+            status: source.status,
+            collectionAllowed: source.allowedDomain.collectionAllowed,
+          },
+          afterJson: { host, processId: id, collectionAllowed: true, status: 'ACTIVE' },
+          requestId: request.requestId,
+        },
+      });
+    });
+    return { inspection: await inspectNotice(this.db, id) };
+  }
 
   @Get('review-queue')
   @ApiOperation({

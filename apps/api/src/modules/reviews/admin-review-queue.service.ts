@@ -48,6 +48,7 @@ export class AdminReviewQueueService {
         take: pagination.pageSize,
         select: {
           id: true,
+          feedTitle: true,
           noticeCode: true,
           noticeYear: true,
           publicationStatus: true,
@@ -79,6 +80,10 @@ export class AdminReviewQueueService {
       select: {
         id: true,
         institutionId: true,
+        feedTitle: true,
+        feedSource: true,
+        feedUrl: true,
+        inspection: true,
         noticeCode: true,
         noticeYear: true,
         selectionType: true,

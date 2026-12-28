@@ -97,10 +97,22 @@ export class ReviewCommandsRepository {
           ingestionStateReason: true,
           reviewVersion: true,
           verifiedAt: true,
+          feedUrl: true,
+          regularSisuFlow: true,
+          tuitionFree: true,
+          selectionType: true,
         },
       });
       if (!current) throw new NotFoundException();
       conflictIfStale(current.reviewVersion, version);
+      if (
+        current.feedUrl &&
+        (current.regularSisuFlow !== false ||
+          current.tuitionFree !== true ||
+          !current.selectionType)
+      ) {
+        throw new BadRequestException('Confirm eligibility and tuition before publishing');
+      }
       if (current.ingestionState !== 'NEEDS_REVIEW' || current.publicationStatus !== 'EM_REVISAO') {
         throw new ConflictException('Process is not ready for approval');
       }
