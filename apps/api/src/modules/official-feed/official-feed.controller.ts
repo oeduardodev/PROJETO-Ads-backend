@@ -30,7 +30,7 @@ async function authorizeWorkflow(header?: string) {
       payload.repository_owner_id !== '94940400' ||
       payload.ref !== 'refs/heads/main' ||
       payload.workflow_ref !== repo + '/.github/workflows/official-feed.yml@refs/heads/main' ||
-      !['schedule', 'workflow_dispatch'].includes(String(payload.event_name))
+      !['schedule', 'workflow_dispatch', 'push'].includes(String(payload.event_name))
     )
       throw new UnauthorizedException();
   } catch {
