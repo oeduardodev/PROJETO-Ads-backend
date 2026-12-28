@@ -52,19 +52,52 @@ test('approved source produces exact editorial evidence but stores no original P
             institutionId: inst.id,
             host,
             evidenceUrl: base,
-            collectionAllowed: true,
-            reviewedAt: new Date(),
           },
         });
-        await tx.source.create({
-          data: {
+        const { AdminSourcesService } =
+          await import('../../apps/api/dist/modules/sources/admin-sources.service.js');
+        const service = new AdminSourcesService({ $transaction: (fn) => fn(tx) });
+        const admin = await tx.adminUser.create({
+          data: { issuer: 'test', subject: unique, role: 'ADMIN' },
+        });
+        const sources = await tx.source.createManyAndReturn({
+          data: ['', 'transfer', 'other'].map((path) => ({
             institutionId: inst.id,
             allowedDomainId: domain.id,
-            url: base,
+            url: base + path,
             kind: 'HTML_INDEX',
-            status: 'ACTIVE',
-          },
+          })),
+          select: { id: true, url: true },
         });
+        const selected = sources.filter((s) => s.url !== base + 'other');
+        const body = {
+          confirm: true,
+          reason: 'Reviewed official admissions sources',
+          sources: selected,
+        };
+        await assert.rejects(
+          service.authorize(
+            { ...body, sources: [...selected, { id: randomUUID(), url: base }] },
+            admin,
+          ),
+          { status: 409 },
+        );
+        assert.equal(
+          await tx.source.count({ where: { institutionId: inst.id, status: 'ACTIVE' } }),
+          0,
+        );
+        assert.deepEqual(await service.authorize(body, admin), { authorized: 2 });
+        assert.equal(
+          await tx.source.count({ where: { institutionId: inst.id, status: 'DRAFT' } }),
+          1,
+        );
+        const events = await tx.auditEvent.findMany({
+          where: { actorAdminUserId: admin.id, action: 'source.authorize' },
+        });
+        assert.equal(events.length, 2);
+        assert.ok(events[0].requestId);
+        assert.equal(events[0].requestId, events[1].requestId);
+        await assert.rejects(service.authorize(body, admin), { status: 409 });
         const draft = await tx.selectionProcess.create({
           data: {
             institutionId: inst.id,

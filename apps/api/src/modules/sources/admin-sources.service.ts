@@ -113,6 +113,28 @@ function checkedHost(value: unknown): string {
   }
 }
 
+function eligibleForAuthorization(source: {
+  url: string;
+  status: string;
+  health: string;
+  institution: { publicFlag: boolean };
+  allowedDomain: { host: string; reviewedAt: Date | null; collectionAllowed: boolean };
+}) {
+  const { allowedDomain } = source;
+  if (
+    source.status !== SourceStatus.DRAFT ||
+    source.health === SourceHealth.BLOCKED ||
+    !source.institution.publicFlag ||
+    (allowedDomain.reviewedAt && !allowedDomain.collectionAllowed)
+  )
+    return false;
+  try {
+    return normalizeSourceUrl(source.url).host === allowedDomain.host;
+  } catch {
+    return false;
+  }
+}
+
 @Injectable()
 export class AdminSourcesService implements OnApplicationShutdown {
   constructor(
@@ -125,21 +147,111 @@ export class AdminSourcesService implements OnApplicationShutdown {
     this.redis.disconnect();
   }
 
-  list(query: Record<string, unknown>) {
+  async list(query: Record<string, unknown>, isAdmin = false) {
     const institutionId =
       query.institution_id === undefined ? undefined : uuid(query.institution_id, 'institution_id');
     const page = query.page === undefined ? 1 : integer(Number(query.page), 'page', 1, 10_000);
     const pageSize =
       query.page_size === undefined ? 25 : integer(Number(query.page_size), 'page_size', 1, 100);
-    return this.database.source.findMany({
+    const rows = await this.database.source.findMany({
       where: institutionId ? { institutionId } : undefined,
       orderBy: [{ priority: 'asc' }, { id: 'asc' }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
         allowedDomain: { select: { host: true, collectionAllowed: true, reviewedAt: true } },
+        institution: { select: { acronym: true, publicFlag: true } },
       },
     });
+    return rows.map((row) => ({ ...row, canAuthorize: isAdmin && eligibleForAuthorization(row) }));
+  }
+
+  async authorize(bodyValue: unknown, actorValue: SourceAdminActor) {
+    const body = record(bodyValue);
+    const reason = text(body.reason, 'Reason');
+    const actor = approvedActor({ ...actorValue, requestId: actorValue.requestId ?? randomUUID() });
+    if (
+      body.confirm !== true ||
+      !Array.isArray(body.sources) ||
+      !body.sources.length ||
+      body.sources.length > 500
+    ) {
+      throw new BadRequestException('Confirm a selection of 1 to 500 sources');
+    }
+    const selected = new Map<string, string>();
+    for (const item of body.sources) {
+      const row = record(item);
+      const id = uuid(row.id, 'Source id');
+      if (selected.has(id)) throw new BadRequestException('Duplicate source');
+      selected.set(id, text(row.url, 'Source URL', 4096));
+    }
+    const ids = [...selected.keys()];
+    try {
+      return await this.database.$transaction(
+        async (tx) => {
+          const rows = await tx.source.findMany({
+            where: { id: { in: ids } },
+            include: { institution: { select: { publicFlag: true } }, allowedDomain: true },
+          });
+          if (
+            rows.length !== ids.length ||
+            rows.some((row) => row.url !== selected.get(row.id) || !eligibleForAuthorization(row))
+          ) {
+            throw new ConflictException('Refresh the source list before authorizing');
+          }
+          const now = new Date();
+          await tx.institution.updateMany({
+            where: {
+              id: { in: rows.map((s) => s.institutionId) },
+              verifiedAt: null,
+              publicFlag: true,
+            },
+            data: { verifiedAt: now },
+          });
+          await tx.allowedDomain.updateMany({
+            where: { id: { in: rows.map((s) => s.allowedDomainId) }, reviewedAt: null },
+            data: { reviewedAt: now, collectionAllowed: true },
+          });
+          const result = await tx.source.updateMany({
+            where: {
+              id: { in: ids },
+              status: SourceStatus.DRAFT,
+              health: { not: SourceHealth.BLOCKED },
+            },
+            data: { status: SourceStatus.ACTIVE },
+          });
+          if (result.count !== ids.length) throw new ConflictException('Source selection changed');
+          await tx.auditEvent.createMany({
+            data: rows.map((row) =>
+              audit(
+                actor,
+                'source.authorize',
+                'source',
+                row.id,
+                reason,
+                { status: row.status, collectionAllowed: row.allowedDomain.collectionAllowed },
+                {
+                  status: SourceStatus.ACTIVE,
+                  host: row.allowedDomain.host,
+                  url: row.url,
+                  collectionAllowed: true,
+                  officialSourceVerified: true,
+                  accessPolicyReviewed: true,
+                  batchSize: ids.length,
+                  allowedDomainId: row.allowedDomainId,
+                },
+              ),
+            ),
+          });
+          return { authorized: result.count };
+        },
+        { isolationLevel: 'Serializable', timeout: 15000 },
+      );
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2034')
+        throw new ConflictException('Source selection changed');
+      throw error;
+    }
   }
 
   listDomains(institutionIdValue: string) {

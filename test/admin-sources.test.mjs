@@ -69,7 +69,7 @@ function fixture() {
 }
 
 test('only ADMIN can change the allowlist and source configuration', () => {
-  for (const action of ['registerDomain', 'reviewDomain', 'register', 'configure']) {
+  for (const action of ['registerDomain', 'reviewDomain', 'register', 'configure', 'authorize']) {
     assert.deepEqual(
       Reflect.getMetadata(REQUIRED_ADMIN_ROLES, AdminSourcesController.prototype[action]),
       ['ADMIN'],
@@ -79,6 +79,43 @@ test('only ADMIN can change the allowlist and source configuration', () => {
     'CURATOR',
     'ADMIN',
   ]);
+});
+
+test('batch authorization fails closed for stale, revoked, paused or ineligible sources', async () => {
+  const { service } = fixture();
+  const source = { id: sourceId, url: 'https://prg.example.edu/processos' };
+  const body = { confirm: true, sources: [source], reason: 'Reviewed public notices' };
+  for (const change of [
+    { confirm: false },
+    { reason: '  ' },
+    { sources: [] },
+    { sources: [source, source] },
+    { sources: [{ id: sourceId }] },
+  ]) {
+    await assert.rejects(service.authorize({ ...body, ...change }, actor), { status: 400 });
+  }
+  const allowedDomain = { host: 'prg.example.edu', collectionAllowed: false, reviewedAt: null };
+  const original = {
+    ...source,
+    status: 'DRAFT',
+    health: 'UNKNOWN',
+    institution: { publicFlag: true },
+    allowedDomain,
+  };
+  for (const change of [
+    { url: source.url + '/changed' },
+    { status: 'PAUSED' },
+    { status: 'ACTIVE' },
+    { health: 'BLOCKED' },
+    { institution: { publicFlag: false } },
+    { allowedDomain: { ...allowedDomain, host: 'other.example.edu' } },
+    { allowedDomain: { ...allowedDomain, reviewedAt: new Date() } },
+  ]) {
+    const testService = new AdminSourcesService({
+      $transaction: (fn) => fn({ source: { findMany: async () => [{ ...original, ...change }] } }),
+    });
+    await assert.rejects(testService.authorize(body, actor), { status: 409 });
+  }
 });
 
 test('domain is inert until human review; source activation and changes are audited', async () => {

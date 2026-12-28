@@ -49,8 +49,8 @@ export class AdminSourcesController {
 
   @Get('sources')
   @ApiOperation({ operationId: 'listAdminSources', summary: 'Listar fontes administrativas' })
-  list(@Query() query: Record<string, unknown>) {
-    return this.sources.list(query);
+  list(@Query() query: Record<string, unknown>, @Req() request: AdminRequest) {
+    return this.sources.list(query, request.adminUser?.role === AdminRole.ADMIN);
   }
 
   @Get('sources/:id')
@@ -94,6 +94,17 @@ export class AdminSourcesController {
   @ApiOperation({ operationId: 'registerAdminSource', summary: 'Cadastrar fonte em rascunho' })
   register(@Body() body: Record<string, unknown>, @Req() request: AdminRequest) {
     return this.sources.registerSource(body, actorFrom(request));
+  }
+
+  @Post('sources/authorize')
+  @HttpCode(200)
+  @RequireAdminRoles(AdminRole.ADMIN)
+  @ApiOperation({
+    operationId: 'authorizeAdminSources',
+    summary: 'Autorizar coleta das fontes selecionadas',
+  })
+  authorize(@Body() body: Record<string, unknown>, @Req() request: AdminRequest) {
+    return this.sources.authorize(body, actorFrom(request));
   }
 
   @Patch('sources/:id')
