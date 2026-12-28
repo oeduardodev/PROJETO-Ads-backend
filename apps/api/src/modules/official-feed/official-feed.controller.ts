@@ -11,6 +11,11 @@ import {
 } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { PrismaService } from '../../database/prisma.service.js';
+import { publishedProcessWhere } from '../processes/filters/published-query.js';
+import {
+  officialHostSources,
+  verifiedOfficialUrl,
+} from '../processes/public-detail/official-url.js';
 import { syncNationalFeed } from './national-feed.js';
 import { OfficialFeedService } from './official-feed.service.js';
 
@@ -57,8 +62,23 @@ export class OfficialFeedController {
         if (
           row &&
           (!fallback.checkedAt || row.checkedAt.getTime() >= Date.parse(fallback.checkedAt))
-        )
-          return row.snapshot;
+        ) {
+          const published = await this.db.selectionProcess.findMany({
+            where: { ...publishedProcessWhere({}), feedUrl: { not: null } },
+            select: {
+              id: true,
+              feedUrl: true,
+              referenceUrl: true,
+              institution: { select: { sources: officialHostSources } },
+            },
+          });
+          const reviewed = published
+            .filter(
+              (p) => p.referenceUrl && verifiedOfficialUrl(p.referenceUrl, p.institution.sources),
+            )
+            .map((p) => ({ id: p.id, url: p.feedUrl }));
+          return { ...(row.snapshot as Record<string, unknown>), reviewed };
+        }
       } catch {
         Logger.warn('Using bundled national feed', 'OfficialFeedController');
       }
