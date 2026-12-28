@@ -105,7 +105,13 @@ async function extract(sections: Section[]) {
   return { facts, method: facts.length ? 'TEXT' : 'NO_TEXT' };
 }
 
-export async function inspectNotice(db: PrismaService, id: string) {
+export async function inspectNotice(
+  db: PrismaService,
+  id: string,
+  createClient: (
+    options: ConstructorParameters<typeof ResponsibleHttpClient>[0],
+  ) => Pick<ResponsibleHttpClient, 'fetch'> = (options) => new ResponsibleHttpClient(options),
+) {
   const processRow = await db.selectionProcess.findUniqueOrThrow({ where: { id } });
   const { feedUrl, feedSource, institutionId } = processRow;
   if (!feedUrl || !feedSource || processRow.ingestionState !== 'NEEDS_REVIEW') return 'SKIPPED';
@@ -120,7 +126,7 @@ export async function inspectNotice(db: PrismaService, id: string) {
     },
   });
   if (!source) return 'AWAITING_SOURCE';
-  const http = new ResponsibleHttpClient({
+  const http = createClient({
     allowedHosts: [host],
     collectionAllowed: true,
     userAgent: 'AlemDoSiSU-Bot/1.0',

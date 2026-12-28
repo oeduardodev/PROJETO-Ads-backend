@@ -9,6 +9,102 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 const database = new PrismaService();
 test.after(async () => database.$disconnect());
 
+test('admin code is single-use under concurrency and logout revokes access', async () => {
+  const { issueCode, LocalAccessController, sessionIdentity } =
+    await import('../../apps/api/dist/modules/auth/local-access.js');
+  const name = 'test-' + randomUUID();
+  const code = await issueCode(database, name);
+  const auth = new LocalAccessController(database);
+  const attempts = await Promise.allSettled([auth.exchange(code), auth.exchange(code)]);
+  const passed = attempts.filter((a) => a.status === 'fulfilled');
+  assert.equal(passed.length, 1);
+  const { token } = passed[0].value;
+  assert.equal((await sessionIdentity(database, token)).subject, name);
+  await auth.logout('Bearer ' + token);
+  await assert.rejects(sessionIdentity(database, token), { status: 401 });
+  await database.auditEvent.deleteMany({ where: { actorSubject: name } });
+  await database.adminUser.deleteMany({ where: { subject: name } });
+});
+
+test('approved source produces exact editorial evidence but stores no original PDF', async () => {
+  const { inspectNotice } =
+    await import('../../apps/api/dist/modules/documents/inspect-official.js');
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(
+    new URL('../fixtures/documents/pdf/table-schedule.v1.pdf', import.meta.url),
+  );
+  const unique = randomUUID();
+  const host = 'test-' + unique + '.edu.br';
+  const base = 'https://' + host + '/';
+  await assert.rejects(
+    database.$transaction(
+      async (tx) => {
+        const inst = await tx.institution.create({
+          data: {
+            name: unique,
+            normalizedName: unique,
+            acronym: 'T' + unique.slice(0, 7),
+            jurisdiction: 'FEDERAL',
+          },
+        });
+        const domain = await tx.allowedDomain.create({
+          data: {
+            institutionId: inst.id,
+            host,
+            evidenceUrl: base,
+            collectionAllowed: true,
+            reviewedAt: new Date(),
+          },
+        });
+        await tx.source.create({
+          data: {
+            institutionId: inst.id,
+            allowedDomainId: domain.id,
+            url: base,
+            kind: 'HTML_INDEX',
+            status: 'ACTIVE',
+          },
+        });
+        const draft = await tx.selectionProcess.create({
+          data: {
+            institutionId: inst.id,
+            feedSource: base,
+            feedUrl: base + 'doc.pdf',
+            ingestionState: 'NEEDS_REVIEW',
+            publicationStatus: 'EM_REVISAO',
+          },
+        });
+        const proxy = {
+          selectionProcess: tx.selectionProcess,
+          source: tx.source,
+          $transaction: (fn) => fn(tx),
+        };
+        const result = await inspectNotice(proxy, draft.id, () => ({
+          fetch: async () => ({
+            status: 200,
+            headers: { 'content-type': 'application/pdf' },
+            body: bytes,
+          }),
+        }));
+        assert.match(result, /application\/pdf/);
+        const doc = await tx.document.findFirstOrThrow({
+          where: { url: draft.feedUrl },
+          include: { blob: true },
+        });
+        assert.ok(doc.blob.expiredAt);
+        assert.equal(
+          (await tx.selectionProcess.findUniqueOrThrow({ where: { id: draft.id } }))
+            .publicationStatus,
+          'EM_REVISAO',
+        );
+        throw new Error('ROLLBACK_TEST');
+      },
+      { timeout: 15000 },
+    ),
+    /ROLLBACK_TEST/,
+  );
+});
+
 test('curator explicitly creates a private draft from an artifact with exact reviewed source provenance', async () => {
   const suffix = randomUUID();
   const hash = createHash('sha256').update(suffix).digest('hex');

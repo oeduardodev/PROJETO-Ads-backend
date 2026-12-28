@@ -7,6 +7,54 @@ import { OfficialFeedService } from '../apps/api/dist/modules/official-feed/offi
 import { validateNationalFeed } from '../apps/api/dist/modules/official-feed/national-feed.js';
 import { OfficialFeedController } from '../apps/api/dist/modules/official-feed/official-feed.controller.js';
 import { readFile } from 'node:fs/promises';
+import {
+  exactEvidence,
+  inspectNotice,
+  parseOfficial,
+} from '../apps/api/dist/modules/documents/inspect-official.js';
+
+test('official PDF parsing accepts only evidence found on a real page', async () => {
+  const bytes = await readFile(
+    new URL('./fixtures/documents/pdf/table-schedule.v1.pdf', import.meta.url),
+  );
+  const pages = await parseOfficial({ mediaType: 'application/pdf', bytes });
+  assert.equal(pages.length, 3);
+  const quote = pages[0].text.slice(0, 48);
+  const result = exactEvidence(pages, {
+    facts: [
+      { field: 'vagas', quote },
+      { field: 'inscricoes', quote: 'Invented enrollment data' },
+    ],
+  });
+  assert.deepEqual(result, [
+    { fieldPath: 'vagas', pageOrSection: 'Página 1', quote: quote.trim() },
+  ]);
+});
+
+test('draft inspection never contacts an unreviewed source', async () => {
+  const db = {
+    selectionProcess: {
+      findUniqueOrThrow: async () => ({
+        feedUrl: 'https://www.ufpb.br/edital.pdf',
+        feedSource: 'https://www.ufpb.br/',
+        institutionId: 'u',
+        ingestionState: 'NEEDS_REVIEW',
+      }),
+    },
+    source: {
+      findFirst: async ({ where }) => {
+        assert.equal(where.allowedDomain.is.collectionAllowed, true);
+        assert.equal(where.status, 'ACTIVE');
+        assert.deepEqual(where.allowedDomain.is.reviewedAt, { not: null });
+        return null;
+      },
+    },
+  };
+  assert.equal(
+    await inspectNotice(db, 'p', () => assert.fail('Unexpected network client')),
+    'AWAITING_SOURCE',
+  );
+});
 
 test('national sync validates official domains, source identity and duplicates', async () => {
   const bundled = JSON.parse(
@@ -27,6 +75,7 @@ test('anonymous requests cannot trigger feed writes or queue workers', async () 
   const controller = new OfficialFeedController(new OfficialFeedService());
   await assert.rejects(controller.sync(), { status: 401 });
   await assert.rejects(controller.sync('Bearer invalid'), { status: 401 });
+  await assert.rejects(controller.classify({}), { status: 401 });
 });
 
 test('Gemini selections can only refer to observed candidate IDs', async () => {
