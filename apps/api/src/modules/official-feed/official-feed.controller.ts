@@ -77,7 +77,23 @@ export class OfficialFeedController {
               (p) => p.referenceUrl && verifiedOfficialUrl(p.referenceUrl, p.institution.sources),
             )
             .map((p) => ({ id: p.id, url: p.feedUrl }));
-          return { ...(row.snapshot as Record<string, unknown>), reviewed };
+          const removed = await this.db.selectionProcess.findMany({
+            where: {
+              feedUrl: { not: null },
+              OR: [
+                { ingestionState: 'REJECTED' },
+                { publicationStatus: { in: ['OCULTO', 'ARQUIVADO'] } },
+              ],
+            },
+            select: { feedUrl: true },
+          });
+          const excluded = new Set(removed.map((p) => p.feedUrl));
+          const snapshot = row.snapshot as { items: { url: string }[] };
+          return {
+            ...snapshot,
+            items: snapshot.items.filter((item) => !excluded.has(item.url)),
+            reviewed,
+          };
         }
       } catch {
         Logger.warn('Using bundled national feed', 'OfficialFeedController');
