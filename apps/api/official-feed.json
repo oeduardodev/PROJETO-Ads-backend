@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checkedAt": "2026-12-28T19:01:12.784Z",
+  "checkedAt": "2026-12-28T19:04:18.793Z",
   "sourceCount": 99,
   "items": [
     {
@@ -1996,12 +1996,25 @@
       "institutionId": 409,
       "institution": "UPE",
       "state": "PE",
+      "title": "UPE abre inscrições para Mobilidade Acadêmica Externa 2027.1 com 558 vagas em oito campi",
+      "url": "https://upe.br/upe-abre-inscricoes-para-mobilidade-academica-externa-2027-1-com-558-vagas-em-oito-campi/",
+      "category": "Processo Seletivo Especial",
+      "pageKind": "selection_page",
+      "sourceUrl": "https://upe.br/",
+      "checkedAt": "2026-12-28T19:04:18.793Z",
+      "sourceKey": "409:site",
+      "discoveredAt": "2026-12-28T19:04:18.793Z"
+    },
+    {
+      "institutionId": 409,
+      "institution": "UPE",
+      "state": "PE",
       "title": "UPE divulga Edital de Mobilidade Acadêmica Externa – 2026.2",
       "url": "https://upe.br/upe-divulga-o-edital-dpsa-upe-n-07-2026mobilidade-academica-externa-2026-2/",
       "category": "Processo Seletivo Especial",
       "pageKind": "selection_page",
       "sourceUrl": "https://upe.br/",
-      "checkedAt": "2026-11-17T15:31:38.055Z",
+      "checkedAt": "2026-12-28T19:04:18.793Z",
       "sourceKey": "409:site",
       "discoveredAt": "2026-11-17T15:31:38.055Z"
     },
@@ -4162,7 +4175,7 @@
       "acronym": "FATEC SCS",
       "state": "SP",
       "url": "https://fatecsaocaetano.cps.sp.gov.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
       "lastSuccess": "2026-12-13T21:35:35.872Z",
       "error": "ROBOTS_UNAVAILABLE",
       "method": "wordpress",
@@ -4358,16 +4371,18 @@
       "acronym": "UnDF",
       "state": "DF",
       "url": "https://universidade.df.gov.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
-      "lastSuccess": "2026-11-17T15:31:38.055Z",
-      "error": "ROBOTS_UNAVAILABLE",
-      "method": "sitemap",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
+      "lastSuccess": "2026-12-28T19:04:18.793Z",
+      "error": null,
+      "method": "html",
       "attempted": [
-        "sitemap"
+        "sitemap",
+        "html"
       ],
-      "candidateCount": 1260,
+      "candidateCount": 299,
       "resultCount": 0,
-      "aiStatus": "no_candidates"
+      "aiStatus": "no_candidates",
+      "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "key": "29:site",
@@ -4566,7 +4581,7 @@
       "acronym": "FATECGA",
       "state": "SP",
       "url": "https://fatecgarca.cps.sp.gov.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
       "lastSuccess": "2026-12-13T21:35:35.872Z",
       "error": "ROBOTS_UNAVAILABLE",
       "method": "wordpress",
@@ -4584,17 +4599,17 @@
       "acronym": "UPE",
       "state": "PE",
       "url": "https://upe.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
-      "lastSuccess": "2026-11-17T15:31:38.055Z",
-      "error": "ROBOTS_UNAVAILABLE",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
+      "lastSuccess": "2026-12-28T19:04:18.793Z",
+      "error": null,
       "method": "wordpress",
       "attempted": [
-        "wordpress",
-        "rss"
+        "wordpress"
       ],
-      "candidateCount": 15,
-      "resultCount": 1,
-      "aiStatus": "confirmed"
+      "candidateCount": 17,
+      "resultCount": 2,
+      "aiStatus": "no_key",
+      "fingerprint": "96bd423928eb1a1c44caa679e8786638fc6ae38f32b9708f899892e1f35c26e9"
     },
     {
       "key": "431:site",
@@ -4637,12 +4652,19 @@
       "institutionId": 441,
       "acronym": "UNC",
       "state": "SC",
-      "url": "https://www.unc.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
-      "error": "ROBOTS_UNAVAILABLE",
+      "url": "https://unc.br/",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
+      "lastSuccess": "2026-12-28T19:04:18.793Z",
+      "error": null,
+      "method": "html",
       "attempted": [
-        "sitemap"
-      ]
+        "sitemap",
+        "html"
+      ],
+      "candidateCount": 29,
+      "resultCount": 0,
+      "aiStatus": "no_candidates",
+      "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "key": "4785:selection",
@@ -4684,7 +4706,7 @@
       "acronym": "FATECPG",
       "state": "SP",
       "url": "https://fatecpg.cps.sp.gov.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
       "lastSuccess": "2026-12-13T21:35:35.872Z",
       "error": "ROBOTS_UNAVAILABLE",
       "method": "wordpress",
@@ -5259,16 +5281,18 @@
       "acronym": "UFRA",
       "state": "PA",
       "url": "https://novo.ufra.edu.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
-      "lastSuccess": "2026-11-17T15:31:38.055Z",
-      "error": "ROBOTS_UNAVAILABLE",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
+      "lastSuccess": "2026-12-28T19:04:18.793Z",
+      "error": null,
       "method": "sitemap",
       "attempted": [
-        "sitemap"
+        "sitemap",
+        "html"
       ],
       "candidateCount": 5,
       "resultCount": 0,
-      "aiStatus": "no_candidates"
+      "aiStatus": "no_candidates",
+      "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "key": "591:site",
@@ -5294,17 +5318,19 @@
       "acronym": "CEFET/MG",
       "state": "MG",
       "url": "https://www.cefetmg.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
-      "lastSuccess": "2026-11-17T15:31:38.055Z",
-      "error": "ROBOTS_UNAVAILABLE",
-      "method": "rss",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
+      "lastSuccess": "2026-12-28T19:04:18.793Z",
+      "error": null,
+      "method": "html",
       "attempted": [
         "wordpress",
-        "rss"
+        "rss",
+        "html"
       ],
-      "candidateCount": 0,
+      "candidateCount": 74,
       "resultCount": 0,
-      "aiStatus": "no_candidates"
+      "aiStatus": "no_candidates",
+      "fingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
     },
     {
       "key": "595:site",
@@ -5527,7 +5553,7 @@
       "acronym": "UERN",
       "state": "RN",
       "url": "https://portal.uern.br/",
-      "lastAttempt": "2026-12-28T19:01:12.784Z",
+      "lastAttempt": "2026-12-28T19:04:18.793Z",
       "lastSuccess": "2026-12-27T22:15:58.110Z",
       "error": "ROBOTS_UNAVAILABLE",
       "method": "wordpress",
