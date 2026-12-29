@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
 
-@Module({})
+import { AlertsController } from './alerts.controller.js';
+
+@Module({ controllers: [AlertsController] })
 export class AlertsModule {}

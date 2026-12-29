@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { PrismaService } from '../../database/prisma.service.js';
+import { dispatchAlerts } from '../alerts/dispatch.js';
 import { publishedProcessWhere } from '../processes/filters/published-query.js';
 import {
   officialHostSources,
@@ -113,14 +114,26 @@ export class OfficialFeedController {
     const cron = process.env.CRON_SECRET && header === 'Bearer ' + process.env.CRON_SECRET;
     if (!cron) await authorizeWorkflow(header);
     if (!this.db) throw new ServiceUnavailableException();
-    if (!cron) return syncNationalFeed(this.db);
+    const alerts = dispatchAlerts(this.db).catch(() => {
+      Logger.warn('Alert dispatch failed', 'OfficialFeedController');
+      return { failed: true };
+    });
+    if (!cron) {
+      const [result, deliveries] = await Promise.all([syncNationalFeed(this.db), alerts]);
+      return { ...result, alerts: deliveries };
+    }
     const { runWorkerBatch } = await import('../../worker-batch.js');
-    const [result, worker] = await Promise.allSettled([
+    const [result, worker, deliveries] = await Promise.allSettled([
       syncNationalFeed(this.db),
       runWorkerBatch(),
+      alerts,
     ]);
     if (result.status === 'rejected') throw result.reason;
     if (worker.status === 'rejected') throw worker.reason;
-    return { ...result.value, worker: worker.value };
+    return {
+      ...result.value,
+      worker: worker.value,
+      alerts: deliveries.status === 'fulfilled' ? deliveries.value : { failed: true },
+    };
   }
 }

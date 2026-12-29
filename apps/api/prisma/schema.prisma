@@ -132,6 +132,7 @@ model Institution {
   allowedDomains AllowedDomain[]
   sources        Source[]
   processes      SelectionProcess[]
+  alertInterests AlertInterest[]
 
   @@map("institutions")
 }
@@ -394,6 +395,48 @@ model SelectionProcess {
   @@index([ingestionState, createdAt, id], map: "processes_ingestion_state_created_idx")
   @@index([selectionType, requiresEnem], map: "processes_type_enem_idx")
   @@map("selection_processes")
+}
+
+model AlertSubscription {
+  id String @id @default(uuid()) @db.Uuid
+  channel String
+  address String @unique
+  credentials Json?
+  cancelToken String @unique @default(uuid()) @map("cancel_token") @db.Uuid
+  interests AlertInterest[]
+  deliveries AlertDelivery[]
+  @@map("alert_subscriptions")
+}
+
+model AlertInterest {
+  subscriptionId String @db.Uuid @map("subscription_id")
+  institutionId String @db.Uuid @map("institution_id")
+  since DateTime @default(now()) @db.Timestamptz(6)
+  subscription AlertSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  @@id([subscriptionId, institutionId])
+  @@index([institutionId, since])
+  @@map("alert_interests")
+}
+
+model AlertConfirmation {
+  email String @id
+  digest String @unique
+  institutions String[] @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@map("alert_confirmations")
+}
+
+model AlertDelivery {
+  subscriptionId String @db.Uuid @map("subscription_id")
+  processId String @db.Uuid @map("process_id")
+  attempts Int @default(0)
+  nextAttempt DateTime? @default(now()) @db.Timestamptz(6) @map("next_attempt")
+  status String @default("pending")
+  subscription AlertSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  @@id([subscriptionId, processId])
+  @@index([nextAttempt])
+  @@map("alert_deliveries")
 }
 
 model Evidence {

@@ -41,7 +41,7 @@ export class ApiRateLimitService implements OnApplicationShutdown {
   ) {}
 
   async consume(
-    scope: 'public-get' | 'admin-write',
+    scope: 'public-get' | 'admin-write' | 'alert-write',
     identity: string,
     limit: number,
     now = Date.now(),
