@@ -32,6 +32,29 @@ test('official PDF parsing accepts only evidence found on a real page', async ()
   ]);
 });
 
+test('a missing Gemini quote does not discard other grounded fields', () => {
+  const quote = 'São ofertadas 15 vagas.';
+  const sections = [{ label: 'Página 2', text: quote + ' Inscrições até 20 de março.' }];
+  const facts = [
+    { field: 'inscricoes', quote: null },
+    { field: 'gratuidade' },
+    null,
+    { field: 'identificacao', quote: 'A'.repeat(361) },
+    { field: 'vagas', quote: 'São ofertadas 30 vagas.' },
+    { field: 'vagas', quote },
+    { field: 'vagas', quote },
+    { field: 'inscricoes', quote: 'Inscrições até 20 de março.' },
+    { field: 'modalidade', quote: ' '.repeat(12) },
+    { field: 'unknown', quote },
+  ];
+  assert.deepEqual(exactEvidence(sections, { facts }), [
+    { fieldPath: 'vagas', pageOrSection: 'Página 2', quote },
+    { fieldPath: 'inscricoes', pageOrSection: 'Página 2', quote: 'Inscrições até 20 de março.' },
+  ]);
+  assert.deepEqual(exactEvidence(sections, { facts: [...facts, ...facts] }), []);
+  assert.deepEqual(exactEvidence(sections, { facts: null }), []);
+});
+
 test('limits notice excerpts to relevant text and filters contact data and candidate lists', () => {
   const section = {
     label: 'Página 1',
